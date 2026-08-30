@@ -1,337 +1,205 @@
-```react
-import React, { useState, useEffect } from 'react';
-import { initializeApp } from 'firebase/app';
-import { getAuth, signInAnonymously, onAuthStateChanged, signInWithCustomToken } from 'firebase/auth';
-import { getFirestore, collection, addDoc, onSnapshot } from 'firebase/firestore';
-
-// إعدادات Firebase
-let app, auth, db;
-const appId = typeof __app_id !== 'undefined' ? __app_id : 'donor-link-app-v2';
-
-try {
-  if (typeof __firebase_config !== 'undefined' && __firebase_config) {
-    const firebaseConfig = JSON.parse(__firebase_config);
-    app = initializeApp(firebaseConfig);
-    auth = getAuth(app);
-    db = getFirestore(app);
-  }
-} catch (e) {
-  console.log("Firebase init note:", e);
-}
-
-export default function App() {
-  // التنقل بين الشاشات بناءً على التصميم
-  const [step, setStep] = useState('splash'); // splash, country, onboarding, login, signup, otp, address, blood_type, home, chat, add_donor
-  const [selectedCountry, setSelectedCountry] = useState('Egypt');
-  
-  // بيانات المستخدم والتسجيل
-  const [user, setUser] = useState(null);
-  const [emailOrPhone, setEmailOrPhone] = useState('');
-  const [password, setPassword] = useState('');
-  
-  // بيانات المتبرعين والبحث
-  const [donors, setDonors] = useState([
-    { id: '1', name: 'محمد حسني', bloodGroup: 'A+', phone: '01022402885', location: 'القاهرة، مدينة نصر' },
-    { id: '2', name: 'أحمد علي', bloodGroup: 'O-', phone: '01112345678', location: 'الجيزة، الدقي' },
-    { id: '3', name: 'سارة خالد', bloodGroup: 'B+', phone: '01298765432', location: 'الإسكندرية، سموحة' }
-  ]);
-  const [searchQuery, setSearchQuery] = useState('');
-  const [selectedDonor, setSelectedDonor] = useState(null);
-
-  // شات
-  const [messages, setMessages] = useState([
-    { id: '1', sender: 'other', text: 'أهلاً بك، هل تحتاج فصيلة دم A+ حالياً؟', time: '10:30 ص' }
-  ]);
-  const [msgInput, setMsgInput] = useState('');
-
-  // تهيئة المصادقة
-  useEffect(() => {
-    if (!auth) {
-      setUser({ uid: 'mock-user-1', name: 'مستخدم تجريبي' });
-      return;
-    }
-    const initAuth = async () => {
-      try {
-        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
-          await signInWithCustomToken(auth, __initial_auth_token);
-        } else {
-          await signInAnonymously(auth);
-        }
-      } catch (err) {
-        console.error("Auth error:", err);
-      }
-    };
-    initAuth();
-    const unsub = onAuthStateChanged(auth, (u) => { if (u) setUser(u); });
-    return () => unsub();
-  }, []);
-
-  // جلب المتبرعين سحابياً
-  useEffect(() => {
-    if (!db) return;
-    try {
-      const q = collection(db, 'artifacts', appId, 'public', 'data', 'donors');
-      const unsubscribe = onSnapshot(q, (snapshot) => {
-        const loaded = [];
-        snapshot.forEach((doc) => loaded.push({ id: doc.id, ...doc.data() }));
-        if (loaded.length > 0) setDonors(loaded);
-      });
-      return () => unsubscribe();
-    } catch (e) {
-      console.log("Local donors fallback");
-    }
-  }, [db]);
-
-  const handleLoginSubmit = (e) => {
-    e.preventDefault();
-    if (!emailOrPhone) return;
-    setUser({ uid: 'user-' + Date.now(), name: emailOrPhone });
-    setStep('home');
-  };
-
-  const handleSendMessage = (e) => {
-    e.preventDefault();
-    if (!msgInput.trim()) return;
-    setMessages([...messages, { id: Date.now().toString(), sender: 'me', text: msgInput, time: 'الآن' }]);
-    setMsgInput('');
-  };
-
-  return (
-    <div className="min-h-screen bg-gray-900 flex items-center justify-center p-0 sm:p-4 font-sans" dir="ltr">
-      <div className="w-full max-w-md bg-white min-h-screen sm:min-h-[850px] sm:rounded-3xl shadow-2xl overflow-hidden flex flex-col relative text-gray-800">
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DonorLink - بنك الدم</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: Tahoma, sans-serif; }
+        body { background-color: #111; display: flex; justify-content: center; align-items: center; min-height: 100vh; }
+        .phone-container { width: 100%; max-width: 400px; height: 820px; background: #fff; border-radius: 40px; box-shadow: 0 10px 30px rgba(0,0,0,0.5); overflow: hidden; display: flex; flex-direction: column; position: relative; border: 8px solid #333; }
+        .screen { display: none; flex: 1; flex-direction: column; justify-content: space-between; background: #fff; overflow-y: auto; }
+        .screen.active { display: flex; }
         
-        {/* شاشة الـ Splash Screen */}
-        {step === 'splash' && (
-          <div className="flex-1 bg-[#8B0000] flex flex-col justify-between p-8 text-white relative">
-            <div className="flex-1 flex flex-col items-center justify-center">
-              <div className="w-28 h-28 bg-white/10 rounded-full flex items-center justify-center mb-6 shadow-lg animate-pulse">
-                <span className="text-5xl">❤️</span>
-              </div>
-              <h1 className="text-3xl font-bold tracking-wider">DonorLink</h1>
-              <p className="text-red-200 text-sm mt-2">Connect donors with patients in need</p>
-            </div>
-            <div className="flex justify-center pb-8">
-              <button 
-                onClick={() => setStep('country')}
-                className="w-full bg-[#ADD8E6] text-gray-900 font-bold py-4 rounded-2xl shadow-lg hover:bg-blue-300 transition text-base">
-                Get Started
-              </button>
-            </div>
-          </div>
-        )}
+        /* Splash Screen */
+        .splash-bg { background-color: #8B0000; color: white; align-items: center; justify-content: center; text-align: center; padding: 20px; }
+        .logo-heart { font-size: 60px; margin-bottom: 20px; animation: pulse 1.5s infinite; }
+        @keyframes pulse { 0% { transform: scale(1); } 50% { transform: scale(1.1); } 100% { transform: scale(1); } }
 
-        {/* شاشة اختيار الدولة */}
-        {step === 'country' && (
-          <div className="flex-1 bg-[#8B0000] flex flex-col justify-between p-6 text-white">
-            <div className="pt-10 text-center">
-              <h2 className="text-2xl font-bold">Select your country</h2>
-              <p className="text-xs text-red-200 mt-1">You can change your selected country later from the settings</p>
-            </div>
-            <div className="space-y-3 bg-white text-gray-800 p-6 rounded-3xl shadow-xl">
-              <div 
-                onClick={() => setSelectedCountry('Egypt')}
-                className={`flex items-center justify-between p-4 rounded-2xl border cursor-pointer transition ${selectedCountry === 'Egypt' ? 'border-red-600 bg-red-50' : 'border-gray-200'}`}>
-                <div className="flex items-center gap-3">
-                  <span className="text-2xl">🇪🇬</span>
-                  <span className="font-bold text-sm">Egypt</span>
-                </div>
-                <input type="radio" checked={selectedCountry === 'Egypt'} readOnly className="accent-red-600"/>
-              </div>
-              <div 
-                onClick={() => setSelectedCountry('KSA')}
-                className={`flex items-center justify-between p-4 rounded-2xl border cursor-pointer transition ${selectedCountry === 'KSA' ? 'border-red-600 bg-red-50' : 'border-gray-200'}`}>
-                <div className="flex items-center gap-3">
-                  <span className="text-2xl">🇸🇦</span>
-                  <span className="font-bold text-sm">Kingdom of Saudi Arabia</span>
-                </div>
-                <input type="radio" checked={selectedCountry === 'KSA'} readOnly className="accent-red-600"/>
-              </div>
-              <button 
-                onClick={() => setStep('login')}
-                className="w-full mt-4 bg-[#ADD8E6] text-gray-900 font-bold py-3.5 rounded-2xl shadow hover:bg-blue-300 transition text-sm">
-                Continue
-              </button>
-            </div>
-          </div>
-        )}
+        /* Forms & Common */
+        .header-top { background: #8B0000; color: white; padding: 25px 20px; border-radius: 0 0 30px 30px; text-align: center; }
+        .content-box { padding: 25px; flex: 1; display: flex; flex-direction: column; gap: 15px; }
+        input, select { width: 100%; padding: 12px 15px; border: 1px solid #ddd; border-radius: 12px; font-size: 14px; background: #f9f9f9; outline: none; }
+        input:focus { border-color: #8B0000; }
+        .btn-primary { width: 100%; padding: 14px; background: #8B0000; color: white; border: none; border-radius: 12px; font-weight: bold; font-size: 16px; cursor: pointer; text-align: center; }
+        .btn-primary:hover { background: #600; }
+        .btn-secondary { width: 100%; padding: 14px; background: #ADD8E6; color: #111; border: none; border-radius: 12px; font-weight: bold; font-size: 16px; cursor: pointer; text-align: center; }
+        
+        /* Donors List */
+        .donor-card { background: #fff5f5; border: 1px solid #ffcccc; padding: 15px; border-radius: 15px; display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+        .blood-badge { width: 45px; height: 45px; background: #8B0000; color: white; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-weight: bold; font-size: 18px; }
+        .chat-btn { background: #2e7d32; color: white; border: none; padding: 8px 15px; border-radius: 10px; font-size: 12px; cursor: pointer; font-weight: bold; }
+    </style>
+</head>
+<body>
 
-        {/* شاشة تسجيل الدخول Sign In */}
-        {step === 'login' && (
-          <div className="flex-1 bg-[#8B0000] flex flex-col justify-between p-6 text-white" dir="ltr">
-            <div className="pt-6">
-              <h2 className="text-2xl font-bold">Sign in</h2>
-              <p className="text-xs text-red-200 mt-1">Welcome back!</p>
-            </div>
-            <div className="bg-white text-gray-800 p-6 rounded-3xl shadow-xl space-y-4">
-              <form onSubmit={handleLoginSubmit} className="space-y-4">
-                <div>
-                  <label className="block text-xs font-semibold text-gray-600 mb-1">Email Address</label>
-                  <input 
-                    type="text" 
-                    placeholder="example@gmail.com"
-                    value={emailOrPhone}
-                    onChange={(e) => setEmailOrPhone(e.target.value)}
-                    required
-                    className="w-full px-4 py-3 rounded-xl border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-red-600 bg-gray-50"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-gray-600 mb-1">Password</label>
-                  <input 
-                    type="password" 
-                    placeholder="••••••••"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    required
-                    className="w-full px-4 py-3 rounded-xl border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-red-600 bg-gray-50"
-                  />
-                </div>
-                <div className="flex justify-between items-center text-xs text-gray-500">
-                  <label className="flex items-center gap-1.5"><input type="checkbox"/> Remember me</label>
-                  <a href="#forgot" onClick={(e) => e.preventDefault()} className="text-red-600 font-semibold hover:underline">Forgot password?</a>
-                </div>
-                <button 
-                  type="submit"
-                  className="w-full bg-[#8B0000] text-white font-bold py-3.5 rounded-2xl shadow hover:bg-red-900 transition text-sm">
-                  Log in
-                </button>
-              </form>
-              <div className="text-center pt-2">
-                <span className="text-xs text-gray-400">Don't have an account? </span>
-                <button onClick={() => setStep('signup')} className="text-xs font-bold text-red-600 hover:underline">Sign up</button>
-              </div>
-            </div>
-          </div>
-        )}
+<div class="phone-container">
 
-        {/* شاشة إنشاء حساب Sign Up */}
-        {step === 'signup' && (
-          <div className="flex-1 bg-[#8B0000] flex flex-col justify-between p-6 text-white overflow-y-auto" dir="ltr">
-            <div className="pt-4">
-              <h2 className="text-2xl font-bold">Create New Account</h2>
-              <p className="text-xs text-red-200 mt-1">Join DonorLink community</p>
-            </div>
-            <div className="bg-white text-gray-800 p-6 rounded-3xl shadow-xl space-y-3 mt-4">
-              <div>
-                <label className="block text-xs font-semibold text-gray-600 mb-1">Full Name</label>
-                <input type="text" placeholder="Mohamed Hosny" className="w-full px-4 py-2.5 rounded-xl border text-sm bg-gray-50" required />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-gray-600 mb-1">Phone Number</label>
-                <input type="text" placeholder="01022402885" className="w-full px-4 py-2.5 rounded-xl border text-sm bg-gray-50" required />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-gray-600 mb-1">Password</label>
-                <input type="password" placeholder="••••••••" className="w-full px-4 py-2.5 rounded-xl border text-sm bg-gray-50" required />
-              </div>
-              <button 
-                onClick={() => setStep('home')}
-                className="w-full bg-[#8B0000] text-white font-bold py-3.5 rounded-2xl shadow hover:bg-red-900 transition text-sm mt-2">
-                Create Account
-              </button>
-              <div className="text-center pt-1">
-                <span className="text-xs text-gray-400">Already have an account? </span>
-                <button onClick={() => setStep('login')} className="text-xs font-bold text-red-600 hover:underline">Log in</button>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* الصفحة الرئيسية للبحث وعرض المتبرعين (المجتمع المشترك) */}
-        {step === 'home' && (
-          <div className="flex-1 bg-gray-50 flex flex-col h-full" dir="rtl">
-            <div className="bg-[#8B0000] text-white p-5 rounded-b-3xl shadow-md">
-              <div className="flex justify-between items-center mb-3">
-                <div>
-                  <h2 className="text-lg font-bold">أهلاً بك، {user?.name || 'يا معلم'}</h2>
-                  <p className="text-xs text-red-200">تواصل مباشر مع المتبرعين بالدم</p>
-                </div>
-                <button 
-                  onClick={() => setStep('login')}
-                  className="bg-red-900 text-white px-3 py-1.5 rounded-xl text-xs font-bold">
-                  خروج
-                </button>
-              </div>
-              <input 
-                type="text" 
-                placeholder="ابحث بفصيلة الدم (مثل A+ أو O-) أو المدينة..." 
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full px-4 py-3 rounded-2xl border-none text-gray-800 text-sm focus:outline-none shadow"
-              />
-            </div>
-
-            <div className="flex-1 p-4 overflow-y-auto space-y-3">
-              <div className="flex justify-between items-center px-1">
-                <span className="text-xs font-bold text-gray-500">المتبرعون المتاحون الآن</span>
-                <span className="text-xs bg-red-100 text-red-700 px-2 py-0.5 rounded-full font-bold">متصل</span>
-              </div>
-
-              {donors.filter(d => searchQuery === '' || d.bloodGroup.toLowerCase().includes(searchQuery.toLowerCase()) || d.location.toLowerCase().includes(searchQuery.toLowerCase())).map(donor => (
-                <div key={donor.id} className="bg-white p-4 rounded-2xl shadow-sm border border-gray-100 flex items-center justify-between">
-                  <div className="flex items-center gap-3">
-                    <div className="w-12 h-12 bg-[#8B0000] text-white rounded-2xl flex items-center justify-center font-bold text-lg shadow">
-                      {donor.bloodGroup}
-                    </div>
-                    <div>
-                      <h4 className="font-bold text-sm">{donor.name}</h4>
-                      <p className="text-xs text-gray-400">📍 {donor.location}</p>
-                      <p className="text-xs text-gray-400">📞 {donor.phone}</p>
-                    </div>
-                  </div>
-                  <button 
-                    onClick={() => { setSelectedDonor(donor); setStep('chat'); }}
-                    className="bg-green-600 hover:bg-green-700 text-white px-3.5 py-2 rounded-xl text-xs font-bold shadow transition flex items-center gap-1">
-                    💬 شات
-                  </button>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {/* شاشة الشات المباشر */}
-        {step === 'chat' && (
-          <div className="flex-1 bg-gray-50 flex flex-col h-full" dir="rtl">
-            <div className="bg-[#8B0000] text-white p-4 flex items-center justify-between shadow">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 bg-white/20 rounded-full flex items-center justify-center font-bold">
-                  {selectedDonor?.bloodGroup || 'A+'}
-                </div>
-                <div>
-                  <h3 className="font-bold text-sm">{selectedDonor?.name || 'محادثة'}</h3>
-                  <p className="text-[10px] text-red-200">متصل الآن</p>
-                </div>
-              </div>
-              <button onClick={() => setStep('home')} className="bg-red-900 text-white px-3 py-1 rounded-xl text-xs">رجوع</button>
-            </div>
-
-            <div className="flex-1 p-4 overflow-y-auto space-y-3">
-              {messages.map(m => (
-                <div key={m.id} className={`flex flex-col ${m.sender === 'me' ? 'items-end' : 'items-start'}`}>
-                  <div className={`max-w-[75%] p-3 rounded-2xl text-xs ${m.sender === 'me' ? 'bg-[#8B0000] text-white rounded-bl-none' : 'bg-white text-gray-800 border rounded-br-none shadow-sm'}`}>
-                    {m.text}
-                  </div>
-                  <span className="text-[9px] text-gray-400 mt-1">{m.time}</span>
-                </div>
-              ))}
-            </div>
-
-            <form onSubmit={handleSendMessage} className="p-3 bg-white border-t flex gap-2">
-              <input 
-                type="text" 
-                placeholder="اكتب رسالتك هنا..." 
-                value={msgInput}
-                onChange={(e) => setMsgInput(e.target.value)}
-                className="flex-1 px-4 py-2.5 rounded-xl border text-xs focus:outline-none focus:ring-2 focus:ring-[#8B0000]"
-              />
-              <button type="submit" className="bg-[#8B0000] text-white px-4 py-2.5 rounded-xl text-xs font-bold">إرسال</button>
-            </button>
-          </div>
-        )}
-
-      </div>
+    <!-- 1. شاشة البداية Splash Screen -->
+    <div id="screen-splash" class="screen splash-bg active">
+        <div></div>
+        <div>
+            <div class="logo-heart">❤️</div>
+            <h1 style="font-size: 28px; margin-bottom: 5px;">DonorLink</h1>
+            <p style="color: #ffcccc; font-size: 13px;">Connect donors with patients in need</p>
+        </div>
+        <div style="width: 100%;">
+            <button class="btn-secondary" onclick="goToScreen('screen-login')">Get Started</button>
+        </div>
     </div>
-  );
-}
-```
+
+    <!-- 2. شاشة تسجيل الدخول Sign In -->
+    <div id="screen-login" class="screen">
+        <div class="header-top">
+            <h2>Sign In</h2>
+            <p style="font-size: 12px; color: #ffcccc; margin-top: 5px;">Welcome back to DonorLink</p>
+        </div>
+        <div class="content-box" style="direction: ltr;">
+            <div style="display: flex; flex-direction: column; gap: 5px;">
+                <label style="font-size: 12px; font-weight: bold; color: #555;">Email or Phone</label>
+                <input type="text" id="login-input" placeholder="example@gmail.com">
+            </div>
+            <div style="display: flex; flex-direction: column; gap: 5px;">
+                <label style="font-size: 12px; font-weight: bold; color: #555;">Password</label>
+                <input type="password" placeholder="••••••••">
+            </div>
+            <button class="btn-primary" style="margin-top: 10px;" onclick="handleLogin()">Log In</button>
+            <p style="text-align: center; font-size: 12px; color: #777; margin-top: 20px;">
+                Don't have an account? <span style="color: #8B0000; font-weight: bold; cursor: pointer;" onclick="goToScreen('screen-signup')">Sign Up</span>
+            </p>
+        </div>
+    </div>
+
+    <!-- 3. شاشة إنشاء حساب Sign Up -->
+    <div id="screen-signup" class="screen">
+        <div class="header-top">
+            <h2>Create New Account</h2>
+            <p style="font-size: 12px; color: #ffcccc; margin-top: 5px;">Join our community</p>
+        </div>
+        <div class="content-box" style="direction: ltr;">
+            <input type="text" placeholder="Full Name">
+            <input type="text" placeholder="Phone Number">
+            <input type="password" placeholder="Password">
+            <input type="password" placeholder="Confirm Password">
+            <button class="btn-primary" style="margin-top: 10px;" onclick="goToScreen('screen-home')">Create Account</button>
+            <p style="text-align: center; font-size: 12px; color: #777; margin-top: 10px;">
+                Already have an account? <span style="color: #8B0000; font-weight: bold; cursor: pointer;" onclick="goToScreen('screen-login')">Log In</span>
+            </p>
+        </div>
+    </div>
+
+    <!-- 4. الشاشة الرئيسية والبحث والمجتمع المشترك -->
+    <div id="screen-home" class="screen">
+        <div class="header-top" style="text-align: right;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+                <h3 id="welcome-user">أهلاً بك يا معلم</h3>
+                <button onclick="goToScreen('screen-login')" style="background: #600; color: white; border: none; padding: 5px 10px; border-radius: 8px; font-size: 11px; cursor: pointer;">خروج</button>
+            </div>
+            <input type="text" id="search-box" onkeyup="filterDonors()" placeholder="ابحث بفصيلة الدم (مثل A+) أو المدينة..." style="background: white; color: #333; margin-top: 5px;">
+        </div>
+        <div class="content-box" style="padding: 15px; overflow-y: auto;" id="donors-list-container">
+            <span style="font-size: 12px; color: #777; font-weight: bold;">المتبرعون المتاحون الآن:</span>
+            
+            <div class="donor-card">
+                <div style="display: flex; gap: 12px; align-items: center;">
+                    <div class="blood-badge">A+</div>
+                    <div>
+                        <h4 style="font-size: 14px; color: #333;">محمد حسني</h4>
+                        <p style="font-size: 11px; color: #777;">📍 القاهرة، مدينة نصر</p>
+                        <p style="font-size: 11px; color: #777;">📞 01022402885</p>
+                    </div>
+                </div>
+                <button class="chat-btn" onclick="openChat('محمد حسني', 'A+')">💬 شات</button>
+            </div>
+
+            <div class="donor-card">
+                <div style="display: flex; gap: 12px; align-items: center;">
+                    <div class="blood-badge">O-</div>
+                    <div>
+                        <h4 style="font-size: 14px; color: #333;">أحمد علي</h4>
+                        <p style="font-size: 11px; color: #777;">📍 الجيزة، الدقي</p>
+                        <p style="font-size: 11px; color: #777;">📞 01112345678</p>
+                    </div>
+                </div>
+                <button class="chat-btn" onclick="openChat('أحمد علي', 'O-')">💬 شات</button>
+            </div>
+
+            <div class="donor-card">
+                <div style="display: flex; gap: 12px; align-items: center;">
+                    <div class="blood-badge">B+</div>
+                    <div>
+                        <h4 style="font-size: 14px; color: #333;">سارة خالد</h4>
+                        <p style="font-size: 11px; color: #777;">📍 الإسكندرية</p>
+                        <p style="font-size: 11px; color: #777;">📞 01298765432</p>
+                    </div>
+                </div>
+                <button class="chat-btn" onclick="openChat('سارة خالد', 'B+')">💬 شات</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 5. شاشة الشات المباشر -->
+    <div id="screen-chat" class="screen">
+        <div class="header-top" style="display: flex; justify-content: space-between; align-items: center; text-align: right; padding: 15px 20px;">
+            <div>
+                <h4 id="chat-donor-name" style="font-size: 15px;">اسم المتبرع</h4>
+                <p style="font-size: 10px; color: #ffcccc;" id="chat-donor-blood">فصيلة الدم</p>
+            </div>
+            <button onclick="goToScreen('screen-home')" style="background: #600; color: white; border: none; padding: 6px 12px; border-radius: 8px; font-size: 11px; cursor: pointer;">رجوع</button>
+        </div>
+        <div style="flex: 1; background: #f4f4f4; padding: 15px; display: flex; flex-direction: column; gap: 10px; overflow-y: auto;" id="chat-messages">
+            <div style="background: white; padding: 10px 14px; border-radius: 15px 15px 15px 0; max-width: 75%; font-size: 12px; box-shadow: 0 1px 2px rgba(0,0,0,0.1);">
+                أهلاً بك، هل تحتاج فصيلة الدم هذه فوراً؟
+            </div>
+        </div>
+        <div style="padding: 10px; background: white; border-top: 1px solid #eee; display: flex; gap: 8px;">
+            <input type="text" id="msg-input" placeholder="اكتب رسالتك هنا..." style="flex: 1; padding: 10px; font-size: 12px;">
+            <button onclick="sendMessage()" style="background: #8B0000; color: white; border: none; padding: 0 15px; border-radius: 10px; font-weight: bold; font-size: 12px; cursor: pointer;">إرسال</button>
+        </div>
+    </div>
+
+</div>
+
+<script>
+    function goToScreen(screenId) {
+        document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+        document.getElementById(screenId).classList.add('active');
+    }
+
+    function handleLogin() {
+        const val = document.getElementById('login-input').value;
+        if(val) document.getElementById('welcome-user').innerText = "أهلاً بك، " + val;
+        goToScreen('screen-home');
+    }
+
+    function openChat(name, blood) {
+        document.getElementById('chat-donor-name').innerText = name;
+        document.getElementById('chat-donor-blood').innerText = "فصيلة الدم: " + blood;
+        goToScreen('screen-chat');
+    }
+
+    function sendMessage() {
+        const input = document.getElementById('msg-input');
+        if(!input.value.trim()) return;
+        
+        const chatBox = document.getElementById('chat-messages');
+        const msgDiv = document.createElement('div');
+        msgDiv.style.cssText = "background: #8B0000; color: white; padding: 10px 14px; border-radius: 15px 15px 0 15px; max-width: 75%; font-size: 12px; align-self: flex-end; margin-left: auto;";
+        msgDiv.innerText = input.value;
+        chatBox.appendChild(msgDiv);
+        input.value = '';
+        chatBox.scrollTop = chatBox.scrollHeight;
+    }
+
+    function filterDonors() {
+        const query = document.getElementById('search-box').value.toLowerCase();
+        const cards = document.querySelectorAll('.donor-card');
+        cards.forEach(card => {
+            const text = card.innerText.toLowerCase();
+            card.style.display = text.includes(query) ? "flex" : "none";
+        });
+    }
+</script>
+
+</body>
+</html>
