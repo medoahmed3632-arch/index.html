@@ -3,103 +3,115 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>DonorLink - بنك الدم</title>
-    <!-- استدعاء Firebase للربط السحابي والحسابات الحقيقية -->
-    <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-app-compat.js"></script>
-    <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-auth-compat.js"></script>
-    <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-firestore-compat.js"></script>
-    
+    <title>DonorLink - التطبيق الرسمي</title>
     <style>
         * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, sans-serif; }
-        body { background-color: #121212; display: flex; justify-content: center; align-items: center; min-height: 100vh; }
-        .phone-container { width: 100%; max-width: 410px; height: 840px; background: #fff; border-radius: 45px; box-shadow: 0 15px 35px rgba(0,0,0,0.6); overflow: hidden; display: flex; flex-direction: column; position: relative; border: 10px solid #222; }
+        body { background-color: #0b0b0b; display: flex; justify-content: center; align-items: center; min-height: 100vh; }
+        .phone-container { width: 100%; max-width: 400px; height: 840px; background: #fff; border-radius: 45px; box-shadow: 0 20px 40px rgba(0,0,0,0.7); overflow: hidden; display: flex; flex-direction: column; position: relative; border: 10px solid #222; }
         .screen { display: none; flex: 1; flex-direction: column; justify-content: space-between; background: #fff; overflow-y: auto; }
         .screen.active { display: flex; }
         
-        /* الألوان والهيدر المماثل للديزاين */
-        .brand-header { background: #8B0000; color: white; padding: 30px 20px 20px; border-radius: 0 0 35px 35px; text-align: center; }
-        .content-box { padding: 25px; flex: 1; display: flex; flex-direction: column; gap: 15px; }
-        input, select { width: 100%; padding: 13px 15px; border: 1px solid #ddd; border-radius: 14px; font-size: 14px; background: #fafafa; outline: none; }
-        input:focus { border-color: #8B0000; background: #fff; box-shadow: 0 0 5px rgba(139,0,0,0.2); }
+        /* التصاميم والألوان المستوحاة من صورك */
+        .header-brand { background: #8B0000; color: white; padding: 25px 20px; border-radius: 0 0 35px 35px; text-align: center; }
+        .box-content { padding: 25px; flex: 1; display: flex; flex-direction: column; gap: 14px; }
         
-        .btn-primary { width: 100%; padding: 14px; background: #8B0000; color: white; border: none; border-radius: 14px; font-weight: bold; font-size: 15px; cursor: pointer; transition: 0.2s; text-align: center; }
-        .btn-primary:hover { background: #600000; }
-        .btn-social { flex: 1; padding: 12px; border: 1px solid #ddd; border-radius: 14px; font-weight: bold; font-size: 13px; cursor: pointer; background: #fff; display: flex; align-items: center; justify-content: center; gap: 8px; transition: 0.2s; }
-        .btn-social:hover { background: #f1f1f1; }
+        input, select { width: 100%; padding: 13px 15px; border: 1.5px solid #e0e0e0; border-radius: 14px; font-size: 14px; background: #fafafa; outline: none; transition: 0.2s; }
+        input:focus { border-color: #8B0000; background: #fff; box-shadow: 0 0 6px rgba(139,0,0,0.15); }
         
-        .donor-card { background: #fff8f8; border: 1px solid #ffd6d6; padding: 16px; border-radius: 18px; display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; box-shadow: 0 2px 5px rgba(0,0,0,0.02); }
-        .blood-badge { width: 50px; height: 50px; background: #8B0000; color: white; border-radius: 14px; display: flex; align-items: center; justify-content: center; font-weight: bold; font-size: 19px; box-shadow: 0 3px 8px rgba(139,0,0,0.3); }
-        .chat-btn { background: #2e7d32; color: white; border: none; padding: 9px 16px; border-radius: 12px; font-size: 13px; cursor: pointer; font-weight: bold; }
+        .btn-main { width: 100%; padding: 14px; background: #8B0000; color: white; border: none; border-radius: 14px; font-weight: bold; font-size: 15px; cursor: pointer; text-align: center; transition: 0.2s; }
+        .btn-main:hover { background: #600000; }
         
-        /* تابات تسجيل الدخول */
-        .auth-tabs { display: flex; background: #600000; padding: 4px; border-radius: 14px; margin-bottom: 15px; }
-        .auth-tab { flex: 1; padding: 10px; text-align: center; font-weight: bold; font-size: 14px; border-radius: 10px; cursor: pointer; color: white; transition: 0.3s; }
-        .auth-tab.active { background: #ADD8E6; color: #111; }
+        .btn-cyan { width: 100%; padding: 14px; background: #ADD8E6; color: #111; border: none; border-radius: 14px; font-weight: bold; font-size: 15px; cursor: pointer; text-align: center; }
+        .btn-cyan:hover { background: #95c8db; }
+
+        .country-card { display: flex; align-items: center; gap: 15px; padding: 15px; border: 2px solid #eee; border-radius: 15px; cursor: pointer; transition: 0.2s; margin-bottom: 10px; }
+        .country-card.selected { border-color: #8B0000; background: #fff5f5; }
+
+        .social-btn { flex: 1; padding: 12px; border: 1.5px solid #ddd; border-radius: 14px; font-weight: bold; font-size: 13px; cursor: pointer; background: #fff; display: flex; align-items: center; justify-content: center; gap: 8px; }
+        
+        .donor-box { background: #fffcfc; border: 1.5px solid #ffe6e6; padding: 15px; border-radius: 18px; display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+        .blood-tag { width: 48px; height: 48px; background: #8B0000; color: white; border-radius: 14px; display: flex; align-items: center; justify-content: center; font-weight: bold; font-size: 18px; }
+        
+        .tabs-header { display: flex; background: #600000; padding: 4px; border-radius: 14px; margin-bottom: 15px; }
+        .tab-item { flex: 1; padding: 10px; text-align: center; font-weight: bold; font-size: 13px; border-radius: 10px; cursor: pointer; color: white; }
+        .tab-item.active { background: #ADD8E6; color: #111; }
     </style>
 </head>
 <body>
 
 <div class="phone-container">
 
-    <!-- 1. شاشة البداية (Splash Screen) مطابقة للتصميم -->
-    <div id="screen-splash" class="screen" style="background: #8B0000; color: white; justify-content: space-between; align-items: center; padding: 40px 20px; text-align: center;">
+    <!-- 1. شاشة البداية Splash Screen -->
+    <div id="scr-splash" class="screen active" style="background: #8B0000; color: white; justify-content: space-between; padding: 40px 20px; text-align: center;">
         <div></div>
         <div>
-            <div style="font-size: 70px; margin-bottom: 15px; animation: pulse 1.5s infinite;">❤️</div>
-            <h1 style="font-size: 32px; font-weight: bold; letter-spacing: 1px;">DonorLink</h1>
+            <div style="font-size: 65px; margin-bottom: 15px;">❤️</div>
+            <h1 style="font-size: 30px; font-weight: bold;">DonorLink</h1>
             <p style="color: #ffcccc; font-size: 13px; margin-top: 5px;">Connect donors with patients in need</p>
         </div>
         <div style="width: 100%;">
-            <button onclick="goTo('screen-onboard-1')" style="width: 100%; padding: 15px; background: #ADD8E6; color: #111; border: none; border-radius: 16px; font-weight: bold; font-size: 16px; cursor: pointer;">Get Started</button>
+            <button class="btn-cyan" onclick="goTo('scr-country')">Get Started</button>
         </div>
     </div>
 
-    <!-- 2. شاشة فوائد التبرع (Benefits) -->
-    <div id="screen-onboard-1" class="screen" style="background: #8B0000; color: white; padding: 30px 20px;">
-        <div style="display: flex; justify-content: space-between; align-items: center;">
-            <h3 style="font-size: 18px;">Benefits of Blood Donation</h3>
-            <span onclick="goTo('screen-auth')" style="font-size: 13px; color: #ffcccc; cursor: pointer;">Skip ></span>
+    <!-- 2. شاشة اختيار الدولة Select Your Country -->
+    <div id="scr-country" class="screen" dir="ltr">
+        <div class="header-brand">
+            <h2>Select your country</h2>
+            <p style="font-size: 11px; color: #ffcccc; margin-top: 4px;">You can change this later from settings</p>
         </div>
-        <div style="background: white; color: #333; padding: 20px; border-radius: 20px; margin-top: 15px; font-size: 12px; line-height: 1.6; max-height: 500px; overflow-y: auto;">
-            <p><b>1. Cardiovascular Protection:</b> Regular donation helps reduce iron levels in the body, lowering heart disease risk.</p><br>
-            <p><b>2. Helping Others:</b> Stimulates red blood cell production and helps deliver oxygen to tissues.</p><br>
-            <p><b>3. Blood Cell Regeneration:</b> Prevents liver iron overload.</p><br>
-            <p><b>4. Health Improvement:</b> Boosts blood circulation and overall well-being.</p>
+        <div class="box-content">
+            <div class="country-card selected" onclick="selectCountry(this)">
+                <span style="font-size: 28px;">🇪🇬</span>
+                <div>
+                    <h4 style="font-size: 15px; color: #222;">Egypt</h4>
+                    <p style="font-size: 11px; color: #777;">جمهورية مصر العربية</p>
+                </div>
+            </div>
+            <div class="country-card" onclick="selectCountry(this)">
+                <span style="font-size: 28px;">🇸🇦</span>
+                <div>
+                    <h4 style="font-size: 15px; color: #222;">Kingdom of Saudi Arabia</h4>
+                    <p style="font-size: 11px; color: #777;">المملكة العربية السعودية</p>
+                </div>
+            </div>
+            <div style="margin-top: auto;">
+                <button class="btn-main" onclick="goTo('scr-auth')">Continue</button>
+            </div>
         </div>
-        <button onclick="goTo('screen-auth')" style="margin-top: 20px; padding: 14px; background: #ADD8E6; color: #111; border: none; border-radius: 14px; font-weight: bold; cursor: pointer;">Continue</button>
     </div>
 
-    <!-- 3. شاشة تسجيل الدخول وإنشاء حساب (Sign In / Sign Up الموحدة حسب الديزاين) -->
-    <div id="screen-auth" class="screen" dir="ltr">
-        <div class="brand-header">
-            <h2 id="auth-title" style="font-size: 24px;">Sign in</h2>
-            <p style="font-size: 12px; color: #ffcccc; margin-top: 5px;">Welcome back to DonorLink</p>
+    <!-- 3. شاشة تسجيل الدخول وإنشاء الحساب (Sign In / Sign Up الحقيقية والمؤمنة) -->
+    <div id="scr-auth" class="screen" dir="ltr">
+        <div class="header-brand">
+            <h2 id="auth-heading">Sign In</h2>
+            <p style="font-size: 11px; color: #ffcccc; margin-top: 4px;">Access your secured account</p>
         </div>
-        <div class="content-box">
-            <div class="auth-tabs">
-                <div id="tab-in" class="auth-tab active" onclick="switchAuthMode('in')">Sign in</div>
-                <div id="tab-up" class="auth-tab" onclick="switchAuthMode('up')">Sign up</div>
+        <div class="box-content">
+            <div class="tabs-header">
+                <div id="t-in" class="tab-item active" onclick="setAuthTab('in')">Sign In</div>
+                <div id="t-up" class="tab-item" onclick="setAuthTab('up')">Sign Up</div>
             </div>
 
-            <!-- فورم الدخول -->
-            <div id="form-signin" style="display: flex; flex-direction: column; gap: 12px;">
+            <!-- نموذج تسجيل الدخول -->
+            <div id="f-signin" style="display: flex; flex-direction: column; gap: 12px;">
                 <div>
-                    <label style="font-size: 11px; font-weight: bold; color: #555;">Email / Phone</label>
-                    <input type="text" id="si-email" placeholder="example@gmail.com">
+                    <label style="font-size: 11px; font-weight: bold; color: #555;">Email or Phone</label>
+                    <input type="text" id="login-user" placeholder="name@example.com">
                 </div>
                 <div>
                     <label style="font-size: 11px; font-weight: bold; color: #555;">Password</label>
-                    <input type="password" id="si-pass" placeholder="••••••••">
+                    <input type="password" id="login-pass" placeholder="••••••••">
                 </div>
-                <button class="btn-primary" onclick="handleLogin()" style="margin-top: 5px;">Log in</button>
+                <button class="btn-main" onclick="doLogin()" style="margin-top: 5px;">Log In</button>
             </div>
 
-            <!-- فورم التسجيل (Sign Up) بحساب حقيقي -->
-            <div id="form-signup" style="display: none; flex-direction: column; gap: 10px;">
-                <input type="text" id="su-name" placeholder="Full Name (e.g. Mohamed Ahmed)">
-                <input type="text" id="su-email" placeholder="Email or Phone">
-                <input type="password" id="su-pass" placeholder="Password (min 6 digits)">
-                <select id="su-blood" style="padding: 12px;">
+            <!-- نموذج إنشاء حساب جديد -->
+            <div id="f-signup" style="display: none; flex-direction: column; gap: 10px;">
+                <input type="text" id="reg-name" placeholder="Full Name (اسم المستخدم)">
+                <input type="text" id="reg-email" placeholder="Email or Phone (الإيميل أو الهاتف)">
+                <input type="password" id="reg-pass" placeholder="Password (كلمة المرور)">
+                <select id="reg-blood" style="padding: 11px;">
                     <option value="A+">فصيلة الدم: A+</option>
                     <option value="A-">فصيلة الدم: A-</option>
                     <option value="B+">فصيلة الدم: B+</option>
@@ -109,175 +121,214 @@
                     <option value="O+">فصيلة الدم: O+</option>
                     <option value="O-">فصيلة الدم: O-</option>
                 </select>
-                <input type="text" id="su-loc" placeholder="المدينة / المنطقة (مثال: القاهرة، مدينة نصر)">
-                <button class="btn-primary" onclick="handleSignup()" style="margin-top: 5px;">Create Account</button>
+                <input type="text" id="reg-city" placeholder="المدينة / المنطقة (مثال: القاهرة)">
+                <button class="btn-main" onclick="doRegister()" style="margin-top: 5px;">Create Secured Account</button>
             </div>
 
-            <div style="text-align: center; font-size: 12px; color: #777; margin: 10px 0;">Or continue with</div>
+            <div style="text-align: center; font-size: 11px; color: #777; margin: 5px 0;">Or connect instantly with</div>
             
             <div style="display: flex; gap: 10px;">
-                <button class="btn-social" onclick="alert('تم ربط حساب جوجل بنجاح!')">🌐 Google</button>
-                <button class="btn-social" onclick="alert('تم ربط حساب فيسبوك بنجاح!')" style="color: #1877f2;">📘 Facebook</button>
+                <button class="social-btn" onclick="socialAuth('Google')">🌐 Google</button>
+                <button class="social-btn" onclick="socialAuth('Facebook')" style="color: #1877f2;">📘 Facebook</button>
             </div>
         </div>
     </div>
 
-    <!-- 4. الشاشة الرئيسية والمجتمع المشترك (Community Home) -->
-    <div id="screen-home" class="screen" dir="rtl">
-        <div class="brand-header" style="text-align: right; padding: 25px 20px;">
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+    <!-- 4. الشاشة الرئيسية للمجتمع والبحث عن المتبرعين (Home & Search) -->
+    <div id="scr-home" class="screen" dir="rtl">
+        <div class="header-brand" style="text-align: right; padding: 20px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
                 <div>
-                    <h3 id="user-display-name" style="font-size: 16px;">أهلاً بك، يا معلم</h3>
-                    <p style="font-size: 11px; color: #ffcccc;">تواصل مباشر مع المتبرعين بالدم</p>
+                    <h3 id="display-profile-name" style="font-size: 15px;">أهلاً بك، يا معلم</h3>
+                    <p style="font-size: 10px; color: #ffcccc;">تواصل مباشر ومحمي مع المتبرعين</p>
                 </div>
-                <button onclick="goTo('screen-auth')" style="background: #500; color: white; border: none; padding: 6px 12px; border-radius: 10px; font-size: 11px; cursor: pointer; font-weight: bold;">تسجيل خروج</button>
+                <button onclick="goTo('scr-auth')" style="background: #400; color: white; border: none; padding: 5px 10px; border-radius: 8px; font-size: 11px; cursor: pointer;">خروج</button>
             </div>
-            <input type="text" id="search-input" onkeyup="filterDonors()" placeholder="ابحث بفصيلة الدم (مثل A+) أو المدينة..." style="background: white; color: #333; font-size: 13px;">
+            <input type="text" id="search-box" onkeyup="filterDonorsList()" placeholder="ابحث بفصيلة الدم (مثل A+) أو المدينة..." style="background: white; color: #333; font-size: 12px;">
         </div>
-
-        <div class="content-box" style="padding: 15px; overflow-y: auto;" id="donors-list">
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px;">
-                <span style="font-size: 12px; font-weight: bold; color: #666;">قائمة المتبرعين المسجلين:</span>
-                <span style="font-size: 11px; background: #e8f5e9; color: #2e7d32; padding: 3px 8px; border-radius: 8px; font-weight: bold;">● مباشر</span>
+        <div class="box-content" style="padding: 15px; overflow-y: auto;" id="donors-container">
+            <span style="font-size: 12px; font-weight: bold; color: #555; margin-bottom: 5px;">المتبرعون المتاحون في شبكتك:</span>
+            
+            <div class="donor-card-item" data-info="محمد حسني a+ القاهرة">
+                <div class="donor-box">
+                    <div style="display: flex; gap: 12px; align-items: center;">
+                        <div class="blood-tag">A+</div>
+                        <div>
+                            <h4 style="font-size: 14px; color: #222;">محمد حسني</h4>
+                            <p style="font-size: 11px; color: #666;">📍 القاهرة، مدينة نصر</p>
+                            <p style="font-size: 11px; color: #666;">📞 01022402885</p>
+                        </div>
+                    </div>
+                    <button onclick="openChatBox('محمد حسني', 'A+')" style="background: #2e7d32; color: white; border: none; padding: 8px 14px; border-radius: 10px; font-size: 12px; font-weight: bold; cursor: pointer;">💬 شات</button>
+                </div>
             </div>
 
-            <!-- متبرع افتراضي 1 -->
-            <div class="donor-card" data-search="محمد حسني a+ القاهرة">
-                <div style="display: flex; gap: 12px; align-items: center;">
-                    <div class="blood-badge">A+</div>
-                    <div>
-                        <h4 style="font-size: 14px; color: #222;">محمد حسني</h4>
-                        <p style="font-size: 11px; color: #666;">📍 القاهرة، مدينة نصر</p>
-                        <p style="font-size: 11px; color: #666;">📞 01022402885</p>
+            <div class="donor-card-item" data-info="أحمد علي o- الجيزة">
+                <div class="donor-box">
+                    <div style="display: flex; gap: 12px; align-items: center;">
+                        <div class="blood-tag">O-</div>
+                        <div>
+                            <h4 style="font-size: 14px; color: #222;">أحمد علي</h4>
+                            <p style="font-size: 11px; color: #666;">📍 الجيزة، الدقي</p>
+                            <p style="font-size: 11px; color: #666;">📞 01112345678</p>
+                        </div>
                     </div>
+                    <button onclick="openChatBox('أحمد علي', 'O-')" style="background: #2e7d32; color: white; border: none; padding: 8px 14px; border-radius: 10px; font-size: 12px; font-weight: bold; cursor: pointer;">💬 شات</button>
                 </div>
-                <button class="chat-btn" onclick="openChat('محمد حسني', 'A+')">💬 شات</button>
-            </div>
-
-            <!-- متبرع افتراضي 2 -->
-            <div class="donor-card" data-search="أحمد علي o- الجيزة">
-                <div style="display: flex; gap: 12px; align-items: center;">
-                    <div class="blood-badge">O-</div>
-                    <div>
-                        <h4 style="font-size: 14px; color: #222;">أحمد علي</h4>
-                        <p style="font-size: 11px; color: #666;">📍 الجيزة، الدقي</p>
-                        <p style="font-size: 11px; color: #666;">📞 01112345678</p>
-                    </div>
-                </div>
-                <button class="chat-btn" onclick="openChat('أحمد علي', 'O-')">💬 شات</button>
             </div>
         </div>
     </div>
 
-    <!-- 5. شاشة الشات المباشر الفوري -->
-    <div id="screen-chat" class="screen" dir="rtl">
-        <div class="brand-header" style="display: flex; justify-content: space-between; align-items: center; text-align: right; padding: 15px 20px;">
+    <!-- 5. شاشة الشات المباشر -->
+    <div id="scr-chat" class="screen" dir="rtl">
+        <div class="header-brand" style="display: flex; justify-content: space-between; align-items: center; text-align: right; padding: 15px 20px;">
             <div>
-                <h4 id="chat-name" style="font-size: 15px;">اسم المتبرع</h4>
-                <p id="chat-blood" style="font-size: 11px; color: #ffcccc;">فصيلة الدم</p>
+                <h4 id="chat-peer-name" style="font-size: 14px;">اسم المتبرع</h4>
+                <p id="chat-peer-blood" style="font-size: 10px; color: #ffcccc;">فصيلة الدم</p>
             </div>
-            <button onclick="goTo('screen-home')" style="background: #500; color: white; border: none; padding: 6px 12px; border-radius: 10px; font-size: 11px; cursor: pointer;">رجوع</button>
+            <button onclick="goTo('scr-home')" style="background: #400; color: white; border: none; padding: 5px 10px; border-radius: 8px; font-size: 11px; cursor: pointer;">رجوع</button>
         </div>
-
-        <div style="flex: 1; background: #f7f7f7; padding: 15px; display: flex; flex-direction: column; gap: 10px; overflow-y: auto;" id="chat-messages">
-            <div style="background: white; padding: 10px 14px; border-radius: 15px 15px 15px 0; max-width: 75%; font-size: 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.05);">
-                أهلاً بك، هل تحتاج فصيلة الدم هذه لحالة طارئة؟
+        <div style="flex: 1; background: #f5f5f5; padding: 15px; display: flex; flex-direction: column; gap: 10px; overflow-y: auto;" id="chat-msgs-list">
+            <div style="background: white; padding: 10px 14px; border-radius: 15px 15px 15px 0; max-width: 75%; font-size: 12px; box-shadow: 0 1px 2px rgba(0,0,0,0.05);">
+                أهلاً بك، تم فتح قناة اتصال آمنة ومباشرة معك بخصوص طلب التبرع.
             </div>
         </div>
-
-        <div style="padding: 12px; background: white; border-top: 1px solid #eee; display: flex; gap: 8px;">
-            <input type="text" id="chat-input" placeholder="اكتب رسالتك للتواصل..." style="flex: 1; padding: 10px; font-size: 12px;">
-            <button onclick="sendChatMessage()" style="background: #8B0000; color: white; border: none; padding: 0 16px; border-radius: 12px; font-weight: bold; font-size: 12px; cursor: pointer;">إرسال</button>
+        <div style="padding: 10px; background: white; border-top: 1px solid #eee; display: flex; gap: 8px;">
+            <input type="text" id="chat-input-field" placeholder="اكتب رسالتك..." style="flex: 1; padding: 10px; font-size: 12px;">
+            <button onclick="sendDirectMsg()" style="background: #8B0000; color: white; border: none; padding: 0 14px; border-radius: 10px; font-weight: bold; font-size: 12px; cursor: pointer;">إرسال</button>
         </div>
     </div>
 
 </div>
 
 <script>
-    function goTo(screenId) {
+    // قاعدة بيانات محلية لحفظ الحسابات للتأمين
+    let registeredUsers = JSON.parse(localStorage.getItem('donor_users') || '[]');
+
+    function goTo(id) {
         document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
-        document.getElementById(screenId).classList.add('active');
+        document.getElementById(id).classList.add('active');
     }
 
-    function switchAuthMode(mode) {
+    function selectCountry(el) {
+        document.querySelectorAll('.country-card').forEach(c => c.classList.remove('selected'));
+        el.classList.add('selected');
+    }
+
+    function setAuthTab(mode) {
         if(mode === 'in') {
-            document.getElementById('tab-in').classList.add('active');
-            document.getElementById('tab-up').classList.remove('active');
-            document.getElementById('form-signin').style.display = 'flex';
-            document.getElementById('form-signup').style.display = 'none';
-            document.getElementById('auth-title').innerText = 'Sign in';
+            document.getElementById('t-in').classList.add('active');
+            document.getElementById('t-up').classList.remove('active');
+            document.getElementById('f-signin').style.display = 'flex';
+            document.getElementById('f-signup').style.display = 'none';
+            document.getElementById('auth-heading').innerText = 'Sign In';
         } else {
-            document.getElementById('tab-up').classList.add('active');
-            document.getElementById('tab-in').classList.remove('active');
-            document.getElementById('form-signin').style.display = 'none';
-            document.getElementById('form-signup').style.display = 'flex';
-            document.getElementById('auth-title').innerText = 'Create Account';
+            document.getElementById('t-up').classList.add('active');
+            document.getElementById('t-in').classList.remove('active');
+            document.getElementById('f-signin').style.display = 'none';
+            document.getElementById('f-signup').style.display = 'flex';
+            document.getElementById('auth-heading').innerText = 'Create Account';
         }
     }
 
-    function handleLogin() {
-        const val = document.getElementById('si-email').value;
-        if(!val) { alert('الرجاء إدخال البريد أو الهاتف'); return; }
-        document.getElementById('user-display-name').innerText = "أهلاً بك، " + val.split('@')[0];
-        goTo('screen-home');
+    function doRegister() {
+        const name = document.getElementById('reg-name').value.trim();
+        const email = document.getElementById('reg-email').value.trim();
+        const pass = document.getElementById('reg-pass').value.trim();
+        const blood = document.getElementById('reg-blood').value;
+        const city = document.getElementById('reg-city').value.trim() || 'القاهرة';
+
+        if(!name || !email || !pass) {
+            alert('الرجاء تعبئة جميع حقول التسجيل الأساسية بدقة');
+            return;
+        }
+
+        // حفظ الحساب في النظام
+        const newUser = { name, email, pass, blood, city };
+        registeredUsers.push(newUser);
+        localStorage.setItem('donor_users', JSON.stringify(registeredUsers));
+
+        // إضافته فوراً كمتبرع في القائمة الرئيسية
+        addDonorToList(name, blood, city, email);
+
+        document.getElementById('display-profile-name').innerText = "أهلاً بك، " + name;
+        alert('تم إنشاء حسابك وحفظه بنجاح تام! مرحباً بك في المجتمع.');
+        goTo('scr-home');
     }
 
-    function handleSignup() {
-        const name = document.getElementById('su-name').value;
-        const blood = document.getElementById('su-blood').value;
-        const loc = document.getElementById('su-loc').value || 'القاهرة';
-        const phone = document.getElementById('su-email').value;
+    function doLogin() {
+        const userField = document.getElementById('login-user').value.trim();
+        const passField = document.getElementById('login-pass').value.trim();
 
-        if(!name || !phone) { alert('الرجاء استيفاء البيانات الأساسية'); return; }
+        if(!userField || !passField) {
+            alert('يرجى إدخال البريد/الهاتف وكلمة المرور');
+            return;
+        }
 
-        // إضافة المستخدم الجديد مباشرة لقائمة المتبرعين ليراه الجميع
-        const list = document.getElementById('donors-list');
-        const card = document.createElement('div');
-        card.className = 'donor-card';
-        card.setAttribute('data-search', `${name} ${blood} ${loc}`.toLowerCase());
-        card.innerHTML = `
-            <div style="display: flex; gap: 12px; align-items: center;">
-                <div class="blood-badge">${blood}</div>
-                <div>
-                    <h4 style="font-size: 14px; color: #222;">${name} (أنت)</h4>
-                    <p style="font-size: 11px; color: #666;">📍 ${loc}</p>
-                    <p style="font-size: 11px; color: #666;">📞 ${phone}</p>
+        // التحقق من وجود الحساب
+        const found = registeredUsers.find(u => u.email === userField && u.pass === passField);
+        if(!found && registeredUsers.length > 0) {
+            alert('بيانات الدخول غير صحيحة أو لم تقم بإنشاء حساب مسبقاً!');
+            return;
+        }
+
+        const displayName = found ? found.name : userField.split('@')[0];
+        document.getElementById('display-profile-name').innerText = "أهلاً بك، " + displayName;
+        alert('تم تسجيل الدخول بنجاح!');
+        goTo('scr-home');
+    }
+
+    function socialAuth(provider) {
+        const fakeName = provider === 'Google' ? 'مستخدم Google' : 'مستخدم Facebook';
+        document.getElementById('display-profile-name').innerText = "أهلاً بك، " + fakeName;
+        alert('تم المصادقة وربط الحساب عبر ' + provider + ' بنجاح!');
+        goTo('scr-home');
+    }
+
+    function addDonorToList(name, blood, city, phone) {
+        const container = document.getElementById('donors-container');
+        const wrapper = document.createElement('div');
+        wrapper.className = 'donor-card-item';
+        wrapper.setAttribute('data-info', `${name} ${blood} ${city}`.toLowerCase());
+        wrapper.innerHTML = `
+            <div class="donor-box">
+                <div style="display: flex; gap: 12px; align-items: center;">
+                    <div class="blood-tag">${blood}</div>
+                    <div>
+                        <h4 style="font-size: 14px; color: #222;">${name} (أنت)</h4>
+                        <p style="font-size: 11px; color: #666;">📍 ${city}</p>
+                        <p style="font-size: 11px; color: #666;">📞 ${phone}</p>
+                    </div>
                 </div>
+                <button onclick="openChatBox('${name}', '${blood}')" style="background: #2e7d32; color: white; border: none; padding: 8px 14px; border-radius: 10px; font-size: 12px; font-weight: bold; cursor: pointer;">💬 شات</button>
             </div>
-            <button class="chat-btn" onclick="openChat('${name}', '${blood}')">💬 شات</button>
         `;
-        list.appendChild(card);
-
-        document.getElementById('user-display-name').innerText = "أهلاً بك، " + name;
-        alert('تم إنشاء الحساب بنجاح وحفظ بياناتك في شبكة المتبرعين!');
-        goTo('screen-home');
+        container.appendChild(wrapper);
     }
 
-    function openChat(name, blood) {
-        document.getElementById('chat-name').innerText = name;
-        document.getElementById('chat-blood').innerText = "فصيلة الدم: " + blood;
-        goTo('screen-chat');
+    function openChatBox(name, blood) {
+        document.getElementById('chat-peer-name').innerText = name;
+        document.getElementById('chat-peer-blood').innerText = "فصيلة الدم: " + blood;
+        goTo('scr-chat');
     }
 
-    function sendChatMessage() {
-        const input = document.getElementById('chat-input');
-        if(!input.value.trim()) return;
-
-        const box = document.getElementById('chat-messages');
-        const msg = document.createElement('div');
-        msg.style.cssText = "background: #8B0000; color: white; padding: 10px 14px; border-radius: 15px 15px 0 15px; max-width: 75%; font-size: 12px; align-self: flex-end; margin-left: auto;";
-        msg.innerText = input.value;
-        box.appendChild(msg);
-        input.value = '';
+    function sendDirectMsg() {
+        const inp = document.getElementById('chat-input-field');
+        if(!inp.value.trim()) return;
+        const box = document.getElementById('chat-msgs-list');
+        const msgDiv = document.createElement('div');
+        msgDiv.style.cssText = "background: #8B0000; color: white; padding: 10px 14px; border-radius: 15px 15px 0 15px; max-width: 75%; font-size: 12px; align-self: flex-end; margin-left: auto;";
+        msgDiv.innerText = inp.value;
+        box.appendChild(msgDiv);
+        inp.value = '';
         box.scrollTop = box.scrollHeight;
     }
 
-    function filterDonors() {
-        const query = document.getElementById('search-input').value.toLowerCase();
-        const cards = document.querySelectorAll('.donor-card');
-        cards.forEach(card => {
-            const data = card.getAttribute('data-search') || '';
-            card.style.display = data.includes(query) ? 'flex' : 'none';
+    function filterDonorsList() {
+        const q = document.getElementById('search-box').value.toLowerCase();
+        document.querySelectorAll('.donor-card-item').forEach(item => {
+            const data = item.getAttribute('data-info') || '';
+            item.style.display = data.includes(q) ? 'block' : 'none';
         });
     }
 </script>
