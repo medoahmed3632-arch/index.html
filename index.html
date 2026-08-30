@@ -1,0 +1,337 @@
+```react
+import React, { useState, useEffect } from 'react';
+import { initializeApp } from 'firebase/app';
+import { getAuth, signInAnonymously, onAuthStateChanged, signInWithCustomToken } from 'firebase/auth';
+import { getFirestore, collection, addDoc, onSnapshot } from 'firebase/firestore';
+
+// إعدادات Firebase
+let app, auth, db;
+const appId = typeof __app_id !== 'undefined' ? __app_id : 'donor-link-app-v2';
+
+try {
+  if (typeof __firebase_config !== 'undefined' && __firebase_config) {
+    const firebaseConfig = JSON.parse(__firebase_config);
+    app = initializeApp(firebaseConfig);
+    auth = getAuth(app);
+    db = getFirestore(app);
+  }
+} catch (e) {
+  console.log("Firebase init note:", e);
+}
+
+export default function App() {
+  // التنقل بين الشاشات بناءً على التصميم
+  const [step, setStep] = useState('splash'); // splash, country, onboarding, login, signup, otp, address, blood_type, home, chat, add_donor
+  const [selectedCountry, setSelectedCountry] = useState('Egypt');
+  
+  // بيانات المستخدم والتسجيل
+  const [user, setUser] = useState(null);
+  const [emailOrPhone, setEmailOrPhone] = useState('');
+  const [password, setPassword] = useState('');
+  
+  // بيانات المتبرعين والبحث
+  const [donors, setDonors] = useState([
+    { id: '1', name: 'محمد حسني', bloodGroup: 'A+', phone: '01022402885', location: 'القاهرة، مدينة نصر' },
+    { id: '2', name: 'أحمد علي', bloodGroup: 'O-', phone: '01112345678', location: 'الجيزة، الدقي' },
+    { id: '3', name: 'سارة خالد', bloodGroup: 'B+', phone: '01298765432', location: 'الإسكندرية، سموحة' }
+  ]);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [selectedDonor, setSelectedDonor] = useState(null);
+
+  // شات
+  const [messages, setMessages] = useState([
+    { id: '1', sender: 'other', text: 'أهلاً بك، هل تحتاج فصيلة دم A+ حالياً؟', time: '10:30 ص' }
+  ]);
+  const [msgInput, setMsgInput] = useState('');
+
+  // تهيئة المصادقة
+  useEffect(() => {
+    if (!auth) {
+      setUser({ uid: 'mock-user-1', name: 'مستخدم تجريبي' });
+      return;
+    }
+    const initAuth = async () => {
+      try {
+        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+          await signInWithCustomToken(auth, __initial_auth_token);
+        } else {
+          await signInAnonymously(auth);
+        }
+      } catch (err) {
+        console.error("Auth error:", err);
+      }
+    };
+    initAuth();
+    const unsub = onAuthStateChanged(auth, (u) => { if (u) setUser(u); });
+    return () => unsub();
+  }, []);
+
+  // جلب المتبرعين سحابياً
+  useEffect(() => {
+    if (!db) return;
+    try {
+      const q = collection(db, 'artifacts', appId, 'public', 'data', 'donors');
+      const unsubscribe = onSnapshot(q, (snapshot) => {
+        const loaded = [];
+        snapshot.forEach((doc) => loaded.push({ id: doc.id, ...doc.data() }));
+        if (loaded.length > 0) setDonors(loaded);
+      });
+      return () => unsubscribe();
+    } catch (e) {
+      console.log("Local donors fallback");
+    }
+  }, [db]);
+
+  const handleLoginSubmit = (e) => {
+    e.preventDefault();
+    if (!emailOrPhone) return;
+    setUser({ uid: 'user-' + Date.now(), name: emailOrPhone });
+    setStep('home');
+  };
+
+  const handleSendMessage = (e) => {
+    e.preventDefault();
+    if (!msgInput.trim()) return;
+    setMessages([...messages, { id: Date.now().toString(), sender: 'me', text: msgInput, time: 'الآن' }]);
+    setMsgInput('');
+  };
+
+  return (
+    <div className="min-h-screen bg-gray-900 flex items-center justify-center p-0 sm:p-4 font-sans" dir="ltr">
+      <div className="w-full max-w-md bg-white min-h-screen sm:min-h-[850px] sm:rounded-3xl shadow-2xl overflow-hidden flex flex-col relative text-gray-800">
+        
+        {/* شاشة الـ Splash Screen */}
+        {step === 'splash' && (
+          <div className="flex-1 bg-[#8B0000] flex flex-col justify-between p-8 text-white relative">
+            <div className="flex-1 flex flex-col items-center justify-center">
+              <div className="w-28 h-28 bg-white/10 rounded-full flex items-center justify-center mb-6 shadow-lg animate-pulse">
+                <span className="text-5xl">❤️</span>
+              </div>
+              <h1 className="text-3xl font-bold tracking-wider">DonorLink</h1>
+              <p className="text-red-200 text-sm mt-2">Connect donors with patients in need</p>
+            </div>
+            <div className="flex justify-center pb-8">
+              <button 
+                onClick={() => setStep('country')}
+                className="w-full bg-[#ADD8E6] text-gray-900 font-bold py-4 rounded-2xl shadow-lg hover:bg-blue-300 transition text-base">
+                Get Started
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* شاشة اختيار الدولة */}
+        {step === 'country' && (
+          <div className="flex-1 bg-[#8B0000] flex flex-col justify-between p-6 text-white">
+            <div className="pt-10 text-center">
+              <h2 className="text-2xl font-bold">Select your country</h2>
+              <p className="text-xs text-red-200 mt-1">You can change your selected country later from the settings</p>
+            </div>
+            <div className="space-y-3 bg-white text-gray-800 p-6 rounded-3xl shadow-xl">
+              <div 
+                onClick={() => setSelectedCountry('Egypt')}
+                className={`flex items-center justify-between p-4 rounded-2xl border cursor-pointer transition ${selectedCountry === 'Egypt' ? 'border-red-600 bg-red-50' : 'border-gray-200'}`}>
+                <div className="flex items-center gap-3">
+                  <span className="text-2xl">🇪🇬</span>
+                  <span className="font-bold text-sm">Egypt</span>
+                </div>
+                <input type="radio" checked={selectedCountry === 'Egypt'} readOnly className="accent-red-600"/>
+              </div>
+              <div 
+                onClick={() => setSelectedCountry('KSA')}
+                className={`flex items-center justify-between p-4 rounded-2xl border cursor-pointer transition ${selectedCountry === 'KSA' ? 'border-red-600 bg-red-50' : 'border-gray-200'}`}>
+                <div className="flex items-center gap-3">
+                  <span className="text-2xl">🇸🇦</span>
+                  <span className="font-bold text-sm">Kingdom of Saudi Arabia</span>
+                </div>
+                <input type="radio" checked={selectedCountry === 'KSA'} readOnly className="accent-red-600"/>
+              </div>
+              <button 
+                onClick={() => setStep('login')}
+                className="w-full mt-4 bg-[#ADD8E6] text-gray-900 font-bold py-3.5 rounded-2xl shadow hover:bg-blue-300 transition text-sm">
+                Continue
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* شاشة تسجيل الدخول Sign In */}
+        {step === 'login' && (
+          <div className="flex-1 bg-[#8B0000] flex flex-col justify-between p-6 text-white" dir="ltr">
+            <div className="pt-6">
+              <h2 className="text-2xl font-bold">Sign in</h2>
+              <p className="text-xs text-red-200 mt-1">Welcome back!</p>
+            </div>
+            <div className="bg-white text-gray-800 p-6 rounded-3xl shadow-xl space-y-4">
+              <form onSubmit={handleLoginSubmit} className="space-y-4">
+                <div>
+                  <label className="block text-xs font-semibold text-gray-600 mb-1">Email Address</label>
+                  <input 
+                    type="text" 
+                    placeholder="example@gmail.com"
+                    value={emailOrPhone}
+                    onChange={(e) => setEmailOrPhone(e.target.value)}
+                    required
+                    className="w-full px-4 py-3 rounded-xl border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-red-600 bg-gray-50"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-gray-600 mb-1">Password</label>
+                  <input 
+                    type="password" 
+                    placeholder="••••••••"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    required
+                    className="w-full px-4 py-3 rounded-xl border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-red-600 bg-gray-50"
+                  />
+                </div>
+                <div className="flex justify-between items-center text-xs text-gray-500">
+                  <label className="flex items-center gap-1.5"><input type="checkbox"/> Remember me</label>
+                  <a href="#forgot" onClick={(e) => e.preventDefault()} className="text-red-600 font-semibold hover:underline">Forgot password?</a>
+                </div>
+                <button 
+                  type="submit"
+                  className="w-full bg-[#8B0000] text-white font-bold py-3.5 rounded-2xl shadow hover:bg-red-900 transition text-sm">
+                  Log in
+                </button>
+              </form>
+              <div className="text-center pt-2">
+                <span className="text-xs text-gray-400">Don't have an account? </span>
+                <button onClick={() => setStep('signup')} className="text-xs font-bold text-red-600 hover:underline">Sign up</button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* شاشة إنشاء حساب Sign Up */}
+        {step === 'signup' && (
+          <div className="flex-1 bg-[#8B0000] flex flex-col justify-between p-6 text-white overflow-y-auto" dir="ltr">
+            <div className="pt-4">
+              <h2 className="text-2xl font-bold">Create New Account</h2>
+              <p className="text-xs text-red-200 mt-1">Join DonorLink community</p>
+            </div>
+            <div className="bg-white text-gray-800 p-6 rounded-3xl shadow-xl space-y-3 mt-4">
+              <div>
+                <label className="block text-xs font-semibold text-gray-600 mb-1">Full Name</label>
+                <input type="text" placeholder="Mohamed Hosny" className="w-full px-4 py-2.5 rounded-xl border text-sm bg-gray-50" required />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-gray-600 mb-1">Phone Number</label>
+                <input type="text" placeholder="01022402885" className="w-full px-4 py-2.5 rounded-xl border text-sm bg-gray-50" required />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-gray-600 mb-1">Password</label>
+                <input type="password" placeholder="••••••••" className="w-full px-4 py-2.5 rounded-xl border text-sm bg-gray-50" required />
+              </div>
+              <button 
+                onClick={() => setStep('home')}
+                className="w-full bg-[#8B0000] text-white font-bold py-3.5 rounded-2xl shadow hover:bg-red-900 transition text-sm mt-2">
+                Create Account
+              </button>
+              <div className="text-center pt-1">
+                <span className="text-xs text-gray-400">Already have an account? </span>
+                <button onClick={() => setStep('login')} className="text-xs font-bold text-red-600 hover:underline">Log in</button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* الصفحة الرئيسية للبحث وعرض المتبرعين (المجتمع المشترك) */}
+        {step === 'home' && (
+          <div className="flex-1 bg-gray-50 flex flex-col h-full" dir="rtl">
+            <div className="bg-[#8B0000] text-white p-5 rounded-b-3xl shadow-md">
+              <div className="flex justify-between items-center mb-3">
+                <div>
+                  <h2 className="text-lg font-bold">أهلاً بك، {user?.name || 'يا معلم'}</h2>
+                  <p className="text-xs text-red-200">تواصل مباشر مع المتبرعين بالدم</p>
+                </div>
+                <button 
+                  onClick={() => setStep('login')}
+                  className="bg-red-900 text-white px-3 py-1.5 rounded-xl text-xs font-bold">
+                  خروج
+                </button>
+              </div>
+              <input 
+                type="text" 
+                placeholder="ابحث بفصيلة الدم (مثل A+ أو O-) أو المدينة..." 
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="w-full px-4 py-3 rounded-2xl border-none text-gray-800 text-sm focus:outline-none shadow"
+              />
+            </div>
+
+            <div className="flex-1 p-4 overflow-y-auto space-y-3">
+              <div className="flex justify-between items-center px-1">
+                <span className="text-xs font-bold text-gray-500">المتبرعون المتاحون الآن</span>
+                <span className="text-xs bg-red-100 text-red-700 px-2 py-0.5 rounded-full font-bold">متصل</span>
+              </div>
+
+              {donors.filter(d => searchQuery === '' || d.bloodGroup.toLowerCase().includes(searchQuery.toLowerCase()) || d.location.toLowerCase().includes(searchQuery.toLowerCase())).map(donor => (
+                <div key={donor.id} className="bg-white p-4 rounded-2xl shadow-sm border border-gray-100 flex items-center justify-between">
+                  <div className="flex items-center gap-3">
+                    <div className="w-12 h-12 bg-[#8B0000] text-white rounded-2xl flex items-center justify-center font-bold text-lg shadow">
+                      {donor.bloodGroup}
+                    </div>
+                    <div>
+                      <h4 className="font-bold text-sm">{donor.name}</h4>
+                      <p className="text-xs text-gray-400">📍 {donor.location}</p>
+                      <p className="text-xs text-gray-400">📞 {donor.phone}</p>
+                    </div>
+                  </div>
+                  <button 
+                    onClick={() => { setSelectedDonor(donor); setStep('chat'); }}
+                    className="bg-green-600 hover:bg-green-700 text-white px-3.5 py-2 rounded-xl text-xs font-bold shadow transition flex items-center gap-1">
+                    💬 شات
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* شاشة الشات المباشر */}
+        {step === 'chat' && (
+          <div className="flex-1 bg-gray-50 flex flex-col h-full" dir="rtl">
+            <div className="bg-[#8B0000] text-white p-4 flex items-center justify-between shadow">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 bg-white/20 rounded-full flex items-center justify-center font-bold">
+                  {selectedDonor?.bloodGroup || 'A+'}
+                </div>
+                <div>
+                  <h3 className="font-bold text-sm">{selectedDonor?.name || 'محادثة'}</h3>
+                  <p className="text-[10px] text-red-200">متصل الآن</p>
+                </div>
+              </div>
+              <button onClick={() => setStep('home')} className="bg-red-900 text-white px-3 py-1 rounded-xl text-xs">رجوع</button>
+            </div>
+
+            <div className="flex-1 p-4 overflow-y-auto space-y-3">
+              {messages.map(m => (
+                <div key={m.id} className={`flex flex-col ${m.sender === 'me' ? 'items-end' : 'items-start'}`}>
+                  <div className={`max-w-[75%] p-3 rounded-2xl text-xs ${m.sender === 'me' ? 'bg-[#8B0000] text-white rounded-bl-none' : 'bg-white text-gray-800 border rounded-br-none shadow-sm'}`}>
+                    {m.text}
+                  </div>
+                  <span className="text-[9px] text-gray-400 mt-1">{m.time}</span>
+                </div>
+              ))}
+            </div>
+
+            <form onSubmit={handleSendMessage} className="p-3 bg-white border-t flex gap-2">
+              <input 
+                type="text" 
+                placeholder="اكتب رسالتك هنا..." 
+                value={msgInput}
+                onChange={(e) => setMsgInput(e.target.value)}
+                className="flex-1 px-4 py-2.5 rounded-xl border text-xs focus:outline-none focus:ring-2 focus:ring-[#8B0000]"
+              />
+              <button type="submit" className="bg-[#8B0000] text-white px-4 py-2.5 rounded-xl text-xs font-bold">إرسال</button>
+            </button>
+          </div>
+        )}
+
+      </div>
+    </div>
+  );
+}
+```
